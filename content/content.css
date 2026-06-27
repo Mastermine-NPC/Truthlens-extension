@@ -1,0 +1,220 @@
+/* ===========================
+   BOTÓN FLOTANTE "COMPROBAR"
+=========================== */
+
+.truthlens-button {
+
+    position: absolute;
+    z-index: 999999999;
+
+    background: #111827;
+    color: white;
+
+    border: none;
+    border-radius: 10px;
+
+    padding: 10px 16px;
+
+    cursor: pointer;
+
+    font-size: 14px;
+    font-weight: 600;
+
+    box-shadow:
+        0 6px 20px rgba(0,0,0,.25);
+
+    transition:
+        transform .15s ease,
+        opacity .15s ease;
+}
+
+.truthlens-button:hover {
+
+    opacity: .95;
+
+    transform:
+        translateY(-2px);
+}
+
+
+/* ===========================
+   TEXTO RESALTADO
+=========================== */
+
+.truthlens-highlight {
+
+    position: relative;
+
+    cursor: help;
+
+    transition:
+        background-color .2s ease;
+}
+
+
+/* ===========================
+   TOOLTIP
+=========================== */
+
+.truthlens-tooltip {
+
+    position: absolute;
+
+    top: 130%;
+    left: 0;
+
+    min-width: 280px;
+    max-width: 360px;
+
+    background:
+        rgba(17,24,39,.98);
+
+    color: white;
+
+    border-radius: 14px;
+
+    padding: 14px;
+
+    z-index: 999999999;
+
+    box-shadow:
+        0 12px 30px rgba(0,0,0,.25);
+
+    font-size: 13px;
+    line-height: 1.5;
+
+    /* IMPORTANTE */
+    opacity: 0;
+    visibility: hidden;
+
+    pointer-events: none;
+
+    transform:
+        translateY(8px);
+
+    transition:
+        opacity .18s ease,
+        transform .18s ease,
+        visibility .18s ease;
+}
+
+
+/* Hover del texto */
+.truthlens-highlight:hover
+.truthlens-tooltip,
+
+/* Hover del tooltip */
+.truthlens-tooltip:hover {
+
+    opacity: 1;
+
+    visibility: visible;
+
+    pointer-events: auto;
+
+    transform:
+        translateY(0);
+}
+
+
+/* ===========================
+   CONTENIDO TOOLTIP
+=========================== */
+
+.truthlens-tooltip-content {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 10px;
+}
+
+.truthlens-header {
+
+    display: flex;
+
+    justify-content:
+        space-between;
+
+    align-items:
+        center;
+
+    gap: 10px;
+}
+
+.truthlens-risk {
+
+    font-size: 11px;
+
+    padding: 4px 8px;
+
+    border-radius: 999px;
+
+    background:
+        rgba(255,255,255,.1);
+
+    opacity: .9;
+}
+
+.truthlens-confidence {
+
+    font-size: 12px;
+
+    opacity: .8;
+}
+
+.truthlens-explanation {
+
+    line-height: 1.5;
+
+    font-size: 13px;
+}
+
+
+/* ===========================
+   BOTÓN COMPARTIR
+=========================== */
+
+.truthlens-share-btn {
+
+    margin-top: 8px;
+
+    width: 100%;
+
+    border: none;
+
+    border-radius: 10px;
+
+    padding: 10px 14px;
+
+    cursor: pointer;
+
+    font-size: 12px;
+
+    font-weight: 600;
+
+    background:
+        rgba(255,255,255,.08);
+
+    color: white;
+
+    transition:
+        transform .15s ease,
+        background .15s ease;
+}
+
+.truthlens-share-btn:hover {
+
+    transform:
+        translateY(-1px);
+
+    background:
+        rgba(255,255,255,.18);
+}
+
+.truthlens-share-btn:active {
+
+    transform:
+        scale(.98);
+}

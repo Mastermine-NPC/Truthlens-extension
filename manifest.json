@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "TruthLens",
+  "version": "1.0.0",
+  "description": "Detector de exageración y posible desinformación.",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+  "<all_urls>",
+  "https://api.groq.com/*"
+],
+  "background": {
+    "service_worker": "background/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": [
+  "config/config.js",
+
+  "utils/colorMapper.js",
+  "utils/domUtils.js",
+
+  "services/promptBuilder.js",
+  "services/scoringEngine.js",
+  "services/aiService.js",
+
+  "content/selection.js",
+  "content/overlay.js",
+  "content/content.js"
+],
+      "css": [
+        "content/content.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "TruthLens"
+  }
+}
