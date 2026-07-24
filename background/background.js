@@ -1,27 +1,25 @@
 const TRUTHLENS_MEDIA_MENUS = [
     {
         id: "truthlens-analyze-image",
-        title: "TruthLens: analizar imagen",
+        title: "TruthLens: inspeccionar metadatos de imagen",
         contexts: ["image"],
         mediaType: "image"
     },
     {
         id: "truthlens-analyze-video",
-        title: "TruthLens: analizar video",
+        title: "TruthLens: inspeccionar metadatos de video",
         contexts: ["video"],
         mediaType: "video"
     },
     {
         id: "truthlens-analyze-audio",
-        title: "TruthLens: analizar audio",
+        title: "TruthLens: inspeccionar metadatos de audio",
         contexts: ["audio"],
         mediaType: "audio"
     }
 ];
 
 chrome.runtime.onInstalled.addListener(() => {
-
-    console.log("TruthLens iniciado");
 
     chrome.contextMenus.removeAll(() => {
 
@@ -61,12 +59,7 @@ chrome.contextMenus.onClicked.addListener(
                 mediaUrl
             },
             () => {
-                if (chrome.runtime.lastError) {
-                    console.warn(
-                        "TruthLens: could not send media metadata message.",
-                        chrome.runtime.lastError.message
-                    );
-                }
+                void chrome.runtime.lastError;
             }
         );
     }

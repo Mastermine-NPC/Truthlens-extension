@@ -1,364 +1,158 @@
 window.MediaMetadataService = {
 
-    AI_KEYWORDS: [
-        "dalle",
-        "dall-e",
-        "openai",
-        "midjourney",
-        "stable-diffusion",
-        "stability",
-        "sdxl",
-        "flux",
-        "runway",
-        "pika",
-        "kling",
-        "sora",
-        "veo",
-        "synthesia",
-        "elevenlabs",
-        "suno",
-        "udio",
-        "ai-generated",
-        "generated",
-        "genai",
-        "adobe firefly"
-    ],
-
-    METADATA_KEYWORDS: [
-        "software",
-        "creatortool",
-        "generator",
-        "ai",
-        "stable diffusion",
-        "midjourney",
-        "openai",
-        "dall",
-        "firefly",
-        "runway",
-        "synthesia",
-        "elevenlabs"
+    TOOL_KEYWORDS: [
+        "dall-e", "dalle", "midjourney", "stable-diffusion", "stability",
+        "sdxl", "adobe-firefly", "firefly", "ai-generated", "genai"
     ],
 
     async analyze(mediaType, mediaUrl) {
-
-        const base =
-            this.buildBaseMetadata(
-                mediaType,
-                mediaUrl
-            );
-
+        const base = this.buildBaseMetadata(mediaType, mediaUrl);
         if (!mediaUrl) {
-            return this.notVerifiable(
+            return this.notDeterminable(base, "El navegador no entregó una URL para este recurso.");
+        }
+
+        if (mediaUrl.startsWith("data:")) {
+            return this.classify({
+                ...base,
+                mime: mediaUrl.slice(5).split(/[;,]/)[0] || "No disponible"
+            }, ["La URL data: solo permite identificar el tipo declarado; no demuestra el origen."]);
+        }
+
+        if (mediaUrl.startsWith("blob:")) {
+            return this.notDeterminable(
                 base,
-                "El navegador no entregó una URL para este recurso."
+                "Es una URL blob: temporal. TruthLens no descarga su contenido ni puede leer metadatos incrustados desde esta inspección."
             );
         }
 
         let response;
-
         try {
-            response =
-                await fetch(
-                    mediaUrl,
-                    {
-                        method: "HEAD",
-                        cache: "no-store"
-                    }
-                );
-
-            if (!response.ok) {
-                throw new Error(
-                    `HTTP ${response.status}`
-                );
-            }
-
-        } catch (headError) {
-
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10000);
             try {
-                const controller =
-                    new AbortController();
-
-                response =
-                    await fetch(
-                        mediaUrl,
-                        {
-                            method: "GET",
-                            cache: "no-store",
-                            signal: controller.signal
-                        }
-                    );
-
-                controller.abort();
-
-                if (!response.ok) {
-                    throw new Error(
-                        `HTTP ${response.status}`
-                    );
-                }
-
-            } catch (getError) {
-
-                console.warn(
-                    "TruthLens: media metadata fetch failed.",
-                    headError,
-                    getError
-                );
-
-                return this.notVerifiable(
-                    base,
-                    "No se pudo leer el recurso desde la página. Es probable que el servidor lo bloquee por CORS, permisos, credenciales o política de origen."
-                );
+                response = await fetch(mediaUrl, {
+                    method: "HEAD",
+                    cache: "no-store",
+                    credentials: "omit",
+                    signal: controller.signal
+                });
+            } finally {
+                clearTimeout(timer);
             }
+            if (!response.ok) {
+                return this.notDeterminable(base, `El servidor rechazó la inspección de cabeceras (HTTP ${response.status}).`);
+            }
+        } catch {
+            return this.notDeterminable(
+                base,
+                "No se pudieron leer las cabeceras. El recurso puede estar protegido por CORS, autenticación o políticas del sitio."
+            );
         }
 
-        const headers =
-            this.headersToObject(
-                response.headers
-            );
-
-        const contentType =
-            headers["content-type"]
-            || base.mime
-            || "No disponible";
-
-        const contentLength =
-            Number(
-                headers["content-length"]
-            );
-
+        const headers = this.headersToObject(response.headers);
+        const length = Number(headers["content-length"]);
         const metadata = {
             ...base,
-            mime:
-                contentType,
-            contentType,
-            contentLength:
-                Number.isFinite(contentLength)
-                    ? contentLength
-                    : null,
-            sizeLabel:
-                Number.isFinite(contentLength)
-                    ? this.formatBytes(
-                        contentLength
-                    )
-                    : "No disponible",
-            lastModified:
-                headers["last-modified"]
-                || "No disponible",
-            approximateDate:
-                headers["date"]
-                || headers["last-modified"]
-                || "No disponible",
-            headers
+            headers,
+            mime: headers["content-type"] || base.mime,
+            contentLength: Number.isFinite(length) ? length : null,
+            sizeLabel: Number.isFinite(length) ? this.formatBytes(length) : "No disponible",
+            lastModified: headers["last-modified"] || "No disponible",
+            approximateDate: headers["date"] || headers["last-modified"] || "No disponible"
         };
-
-        return this.classify(
-            metadata
-        );
+        return this.classify(metadata);
     },
 
     buildBaseMetadata(mediaType, mediaUrl) {
-
-        let parsedUrl = null;
-
+        let parsedUrl;
         try {
-            parsedUrl =
-                new URL(
-                    mediaUrl,
-                    window.location.href
-                );
+            parsedUrl = new URL(mediaUrl, window.location.href);
         } catch {
             parsedUrl = null;
         }
-
-        const pathname =
-            parsedUrl?.pathname
-            || "";
-
-        const extension =
-            pathname.includes(".")
-                ? pathname
-                    .split(".")
-                    .pop()
-                    .toLowerCase()
-                    .slice(0, 12)
-                : "No disponible";
-
+        const pathname = parsedUrl?.pathname || "";
+        const extensionMatch = pathname.match(/\.([a-z0-9]{1,12})$/i);
         return {
             mediaType,
             mediaUrl,
-            shortUrl:
-                this.shortenUrl(
-                    mediaUrl
-                ),
-            origin:
-                parsedUrl?.origin
-                || "No disponible",
-            extension,
-            mime:
-                "No disponible",
-            sizeLabel:
-                "No disponible",
-            contentLength:
-                null,
-            lastModified:
-                "No disponible",
-            approximateDate:
-                "No disponible",
+            shortUrl: this.shortenUrl(mediaUrl),
+            origin: parsedUrl?.origin && parsedUrl.origin !== "null" ? parsedUrl.origin : "No disponible",
+            extension: extensionMatch?.[1]?.toLowerCase() || "No disponible",
+            mime: "No disponible",
+            sizeLabel: "No disponible",
+            contentLength: null,
+            lastModified: "No disponible",
+            approximateDate: "No disponible",
             headers: {}
         };
     },
 
-    classify(metadata) {
+    classify(metadata, initialSignals = []) {
+        const signals = [...initialSignals];
+        const haystack = [
+            metadata.mediaUrl,
+            metadata.headers["x-generator"],
+            metadata.headers["x-created-by"],
+            metadata.headers["content-disposition"]
+        ].filter(Boolean).join(" ").toLowerCase();
+        const matches = this.TOOL_KEYWORDS.filter(keyword => haystack.includes(keyword));
 
-        const signals = [];
-        let score = 0;
-
-        const urlText =
-            `${metadata.mediaUrl || ""}`
-                .toLowerCase();
-
-        this.AI_KEYWORDS.forEach(keyword => {
-
-            if (urlText.includes(keyword)) {
-                score += 28;
-                signals.push(
-                    `La URL o nombre de archivo contiene "${keyword}".`
-                );
-            }
+        matches.forEach(keyword => {
+            signals.push(`La URL o una cabecera accesible menciona «${keyword}».`);
         });
 
-        const headersText =
-            Object.entries(metadata.headers)
-                .map(([key, value]) =>
-                    `${key}: ${value}`
-                )
-                .join("\n")
-                .toLowerCase();
-
-        this.METADATA_KEYWORDS.forEach(keyword => {
-
-            if (headersText.includes(keyword)) {
-                score += 22;
-                signals.push(
-                    `Los headers disponibles contienen una pista relacionada con "${keyword}".`
-                );
-            }
-        });
-
-        if (
-            metadata.extension === "webp"
-            || `${metadata.mime}`
-                .toLowerCase()
-                .includes("webp")
-        ) {
-            score += 8;
-            signals.push(
-                "El recurso usa WebP. Es común en muchas plataformas, incluidas algunas generativas, pero no prueba IA."
-            );
+        if (metadata.extension === "webp" || `${metadata.mime}`.toLowerCase().includes("webp")) {
+            signals.push("WebP es un formato común y no constituye evidencia de generación con IA.");
         }
 
+        const hasNamedTool = matches.length > 0;
         if (!signals.length) {
-            signals.push(
-                "No se encontraron palabras clave o headers claramente asociados con herramientas generativas."
-            );
+            signals.push("No hay metadatos accesibles que permitan atribuir el origen.");
         }
-
-        let result =
-            "Sin señales claras";
-
-        if (score >= 58) {
-            result =
-                "Probable generación o edición con IA";
-        } else if (score >= 25) {
-            result =
-                "Sospechoso";
-        }
-
-        const confidence =
-            result === "Sin señales claras"
-                ? 58
-                : Math.min(
-                    88,
-                    35 + score
-                );
 
         return {
             ...metadata,
-            result,
-            confidence,
+            result: hasNamedTool ? "Señal técnica compatible con una herramienta generativa" : "Origen no determinable",
+            confidence: hasNamedTool ? Math.min(75, 50 + matches.length * 8) : null,
             signals,
-            explanation:
-                "Este análisis se basa solo en URL, tipo de archivo y headers accesibles desde el navegador. Los metadatos pueden eliminarse o modificarse; por eso no prueba de forma definitiva si el recurso fue generado por IA."
+            explanation: hasNamedTool
+                ? "La mención técnica es una pista, no una prueba de que el contenido visual haya sido generado por IA. Los nombres y cabeceras pueden modificarse."
+                : "La ausencia de metadatos o señales no significa que el archivo sea auténtico. Esta inspección no analiza píxeles, audio ni video y no envía el recurso a servicios externos."
         };
     },
 
-    notVerifiable(base, reason) {
-
+    notDeterminable(base, reason) {
         return {
             ...base,
-            result:
-                "No verificable",
-            confidence:
-                0,
-            signals: [
-                reason
-            ],
-            explanation:
-                "TruthLens no sube archivos a servidores externos. Sin acceso local a los metadatos, no es responsable inferir origen o generación IA."
+            result: "Origen no determinable",
+            confidence: null,
+            signals: [reason],
+            explanation: "La ausencia de metadatos no demuestra autenticidad. TruthLens no descarga ni envía el recurso y no realiza análisis visual sin consentimiento explícito."
         };
     },
 
     headersToObject(headers) {
-
         const output = {};
-
-        headers.forEach(
-            (value, key) => {
-                output[key.toLowerCase()] =
-                    value;
-            }
-        );
-
+        headers.forEach((value, key) => {
+            output[key.toLowerCase()] = value;
+        });
         return output;
     },
 
     shortenUrl(url) {
-
-        if (!url) {
-            return "No disponible";
-        }
-
-        return url.length > 96
-            ? `${url.slice(0, 72)}...${url.slice(-18)}`
-            : url;
+        if (!url) return "No disponible";
+        return url.length > 96 ? `${url.slice(0, 72)}…${url.slice(-18)}` : url;
     },
 
     formatBytes(bytes) {
-
-        if (!bytes) {
-            return "No disponible";
-        }
-
-        const units = [
-            "B",
-            "KB",
-            "MB",
-            "GB"
-        ];
-
+        if (!Number.isFinite(bytes) || bytes <= 0) return "No disponible";
+        const units = ["B", "KB", "MB", "GB"];
         let value = bytes;
-        let unitIndex = 0;
-
-        while (
-            value >= 1024
-            && unitIndex < units.length - 1
-        ) {
+        let index = 0;
+        while (value >= 1024 && index < units.length - 1) {
             value /= 1024;
-            unitIndex += 1;
+            index += 1;
         }
-
-        return `${value.toFixed(
-            value >= 10 ? 1 : 2
-        )} ${units[unitIndex]}`;
+        return `${value.toFixed(value >= 10 ? 1 : 2)} ${units[index]}`;
     }
 };

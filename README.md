@@ -1,205 +1,92 @@
-# TruthLens Extension
+# TruthLens
 
-> Browser extension that helps users identify misleading information, AI-generated misinformation, pseudoscientific claims, and potentially manipulated content while browsing the web.
+Extensión Chrome Manifest V3 que ayuda a identificar afirmaciones evaluables y explica, con prudencia, qué evidencia falta. TruthLens **no es un verificador externo**: el modelo configurado razona sobre el texto y el contexto enviados, pero no consulta Internet, bases científicas ni registros oficiales.
 
-## Overview
+## Qué hace
 
-TruthLens is an open-source browser extension designed to assist users in evaluating the credibility of textual information found on the Internet.
+- Segmenta texto con `Intl.Segmenter` y extrae afirmaciones, opiniones, recomendaciones y predicciones.
+- Envía el párrafo, la oración anterior/posterior, idioma, URL y título como contexto.
+- Distingue evidencia insuficiente, respaldo aparente, contenido potencialmente engañoso, contradicción, opinión y error de servicio.
+- Separa el nivel de evidencia del riesgo de daño.
+- Resalta cada afirmación sin destruir enlaces, negritas ni eventos del sitio.
+- Muestra un panel por clic, accesible por teclado y adaptable a móvil.
+- Inspecciona únicamente URL y cabeceras de medios. No realiza análisis visual ni descarga el archivo.
 
-Instead of telling users what to believe, TruthLens provides an objective AI-assisted analysis that highlights claims according to their evidential support.
+## Límites importantes
 
-The extension is part of the **TruthLens ecosystem**, which also includes a community platform where users collaboratively discuss, verify, and analyze online information.
+- “Con respaldo aparente” no equivale a una verificación factual ni científica.
+- URL y título son contexto, no evidencia.
+- La ausencia de metadatos no demuestra que una imagen sea auténtica.
+- TruthLens no diagnostica ni sustituye atención profesional.
+- El modelo puede equivocarse; contrasta afirmaciones importantes con fuentes primarias.
 
----
+## Instalación
 
-## Features
+1. Descarga o clona el proyecto.
+2. Copia `config/config.example.js` como `config/config.js`.
+3. Configura la API key y los modelos.
+4. Abre `chrome://extensions`.
+5. Activa **Modo de desarrollador**.
+6. Pulsa **Cargar descomprimida** y elige esta carpeta.
 
-* Highlight suspicious or questionable claims directly on any webpage.
-* AI-powered semantic analysis using the Groq API.
-* Scientific reasoning and objective explanations.
-* Interactive floating tooltips with detailed analysis.
-* Color-coded credibility indicators.
+Después de cada cambio local, abre `chrome://extensions` y pulsa el icono **Recargar** de TruthLens. Recarga también la pestaña que quieras probar, porque los content scripts ya inyectados no se actualizan solos.
 
-### Classification
+## Configuración
 
-🟢 **Green**
+`config/config.js`:
 
-Claims supported by scientific evidence or reliable consensus.
+```javascript
+window.TruthLensConfig = {
+    API_KEY: "REEMPLAZA_CON_TU_API_KEY",
+    MODELS: [
+        "openai/gpt-oss-20b"
+    ],
+    TIMEOUT_MS: 25000
+};
+```
 
-Example:
+Los modelos disponibles y sus identificadores cambian. Confírmalos en la [documentación de modelos de Groq](https://console.groq.com/docs/models) y actualiza `MODELS`; TruthLens solo intenta otro modelo si el proveedor indica que el modelo configurado no está disponible. No agregues nombres supuestos.
 
-> Chamomile may help promote relaxation.
+### Seguridad de la API key
 
----
+Una API key incluida en una extensión instalada **puede inspeccionarse** desde los archivos de la extensión o DevTools. Mantén `config/config.js` fuera de Git, usa una clave restringida y revócala si se expone.
 
-🟡 **Yellow**
+Para producción, la arquitectura recomendada es un proxy propio seguro que:
 
-Claims with limited, inconclusive or insufficient evidence.
+- mantenga la clave en el servidor;
+- autentique usuarios;
+- aplique cuotas, validación y rate limiting;
+- reenvíe solo los datos necesarios al proveedor.
 
-Example:
+Este repositorio no implementa ni despliega ese backend.
 
-> Drinking chamomile tea after every meal improves digestion.
+## Uso
 
----
+1. Selecciona texto en una página.
+2. Pulsa **Comprobar**.
+3. Haz clic en un resaltado, o enfócalo y pulsa Enter/Espacio.
+4. Cierra el panel con Escape, clic fuera o el botón cerrar.
 
-🔴 **Red**
+Las selecciones se limitan a 8.000 caracteres, se extraen hasta 24 afirmaciones y las solicitudes se dividen en lotes de seis. Una caché temporal de cinco minutos evita solicitudes duplicadas sobre la misma selección.
 
-Misleading, exaggerated or unsupported claims.
+## Inspección de medios
 
-Example:
+Usa el menú contextual sobre una imagen, video o audio. TruthLens intenta una petición `HEAD` para leer cabeceras accesibles. No considera WebP una señal de generación por IA, no descarga el contenido y devuelve **Origen no determinable** cuando no hay señales concluyentes.
 
-> Chamomile cures chronic insomnia.
+## Pruebas
 
----
-
-## How it works
-
-1. Browse any webpage.
-2. Select a paragraph or sentence.
-3. Click the **Verify** button.
-4. TruthLens sends the selected text to the AI model through the Groq API.
-5. The response is processed and the extension highlights the content.
-6. Hover over highlighted text to display:
-
-* Confidence percentage
-* Objective explanation
-* Scientific reasoning
-* Context and possible misinformation indicators
-
----
-
-## Installation
-
-Clone the repository.
+No se requieren dependencias:
 
 ```bash
-git clone git@github.com:Mastermine-NPC/Truthlens-extension.git
+node tests/run-tests.js
 ```
 
-Open your browser.
+Los escenarios de interfaz, teclado, viewport, errores y medios están en [`tests/MANUAL_TESTS.md`](tests/MANUAL_TESTS.md).
 
-Enable **Developer Mode**.
+## Privacidad
 
-Go to:
+El texto seleccionado se envía al proveedor configurado para realizar el análisis. TruthLens no registra la API key ni el contenido en consola y no persiste selecciones; la caché existe solo en memoria durante la sesión de la página.
 
-```
-chrome://extensions
-```
+## Tecnologías
 
-Select:
-
-```
-Load unpacked
-```
-
-Choose the project folder.
-
-The extension will be installed.
-
----
-
-# Configuration
-
-TruthLens does not include an API key.
-
-You must create the following file:
-
-```
-config/config.js
-```
-
-Contents:
-
-```javascript
-window.TruthLensConfig = {
-
-    API_KEY: "",
-
-    MODELS: [
-
-        "llama-3.1-8b-instant",
-
-        "llama3-70b-8192"
-
-    ]
-
-};
-```
-
----
-
-## Getting a Groq API Key
-
-1. Create an account at
-
-https://console.groq.com/
-
-2. Navigate to **API Keys**.
-
-3. Create a new API Key.
-
-4. Copy the generated key.
-
-5. Paste it into:
-
-```javascript
-window.TruthLensConfig = {
-
-    API_KEY: "YOUR_GROQ_API_KEY",
-
-    MODELS: [
-
-        "llama-3.1-8b-instant",
-
-        "llama3-70b-8192"
-
-    ]
-
-};
-```
-
-> Never commit your API key to GitHub.
-
-The file `config/config.js` is ignored through `.gitignore`.
-
----
-
-## Technologies
-
-* JavaScript
-* Chrome Extension Manifest V3
-* Groq API
-* Llama 3 Models
-* HTML5
-* CSS3
-
----
-
-## Roadmap
-
-* Community verification platform
-* User reputation system
-* Source credibility scoring
-* Fact-check database
-* Scientific citation integration
-* Multi-language support
-* Image Deepfake detection
-* Video Deepfake detection
-* AI-generated content detection
-* Browser support for Firefox and Edge
-
----
-
-## Philosophy
-
-TruthLens is **not** intended to replace critical thinking.
-
-Its goal is to provide transparent, explainable and evidence-based assistance so users can make more informed decisions when consuming information online.
-
-Rather than deciding what is "true", TruthLens evaluates how well a claim is supported by available evidence and highlights statements that deserve closer inspection.
-
----
-
-## License
-
-MIT License
+JavaScript puro, Chrome Extension Manifest V3 y API compatible con chat completions de Groq.
